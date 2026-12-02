@@ -88,8 +88,11 @@ def audience_block(sec, meta):
             if buf: paras.append(" ".join(buf)); buf = []
         else:
             buf.append(l.strip())
-    badge = paras[0]                      # "What's New · November 2026"
-    headline = paras[1]
+    # badge ("What's New · November 2026") and headline may come in either order
+    first_two = paras[:2]
+    bi = 0 if first_two[0].startswith("What's New") else 1
+    badge = first_two[bi]
+    headline = first_two[1 - bi]
     rest = paras[2:]
     text_ps, videos, links = [], [], ""
     i = 0
@@ -139,21 +142,30 @@ def audience_block(sec, meta):
         H.escape(headline, quote=False), H.escape(badge, quote=False), wn, "\n".join(vids), link_html)
 
 def tools_block(sec, meta):
-    paras, buf = [], []
-    for l in sec["lines"] + [""]:
-        if l.strip() == "":
-            if buf: paras.append(buf); buf = []
+    # Works whether or not the labeled lines of a tool are separated by blank lines.
+    intro_lines, cards_src = [], []
+    for l in sec["lines"]:
+        l = l.strip()
+        if not l or l.lower().startswith("honest reviews of free tools"):
+            continue
+        m = re.match(r"^\*\*(.+?)\*\*", l)
+        if m and not m.group(1).rstrip().endswith((":", "?")):
+            cards_src.append([l])          # tool header line: **Name** - [domain](url)
+        elif cards_src:
+            cards_src[-1].append(l)
         else:
-            buf.append(l.strip())
-    intro = " ".join(paras[0])
+            intro_lines.append(l)
+    intro = " ".join(intro_lines)
     cards = []
-    for p in paras[1:]:
+    for p in cards_src:
         head = p[0]
         rows = []
         for r in p[1:]:
             m = re.match(r"^\*\*(.+?[:?])\*\*\s*(.*)$", r)
             if m:
                 rows.append('            <p><strong>%s</strong> %s</p>' % (H.escape(m.group(1)), inline(m.group(2))))
+            elif rows:
+                rows[-1] = rows[-1][:-4] + " " + inline(r) + "</p>"
         cards.append('          <div class="tool-review">\n            <h3>%s</h3>\n%s\n          </div>' % (inline(head), "\n".join(rows)))
     return ('    <!-- ── FREE AI TOOLS WORTH TRYING ────────────────────────── -->\n'
             '    <section class="audience-section freetools" id="freetools-%s">\n'
