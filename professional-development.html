@@ -115,6 +115,10 @@
           <span class="ic" aria-hidden="true">🧠</span>
           <span>What is AI<small>Start here — the inner workings of AI, explained</small></span>
           <span class="badge-first">Start</span></a></li>
+        <li><a href="cheyney-leadership-ai.html"><span class="ic" aria-hidden="true">🏛️</span>
+          <span>Cheyney Leadership AI Briefing 🔒<small>Executive Leadership Group &amp; President's Cabinet · access code</small></span></a></li>
+        <li><a href="ku-finance-ai-leadership.html"><span class="ic" aria-hidden="true">📊</span>
+          <span>KU Finance AI Briefing 🔒<small>University of Kansas Finance leadership · access code</small></span></a></li>
         <li><a href="index.html"><span class="ic" aria-hidden="true">🏠</span>
           <span>Home<small>InspiredBI — Education Meets Innovation</small></span></a></li>
         <li><a href="what-is-ai.html#staff"><span class="ic" aria-hidden="true">🎓</span>
@@ -152,7 +156,8 @@
       </form>
 
       <div class="hint">
-        <b>🐺 Cheyney Wolfpack:</b> enter your code
+        <b>🐺 Cheyney Wolfpack:</b> enter your code<br>
+        <b>🏛️ Leadership teams:</b> enter your briefing code to open your encrypted briefing
       </div>
 
       <div class="divider">or</div>
@@ -183,10 +188,32 @@
 
   document.getElementById('yr').textContent = new Date().getFullYear();
 
+  /* Leadership briefings: codes stored only as SHA-256 hashes (letters/numbers, uppercase).
+     The destination pages are encrypted; the portal hands the code over so they open directly. */
+  const HASHED_ROUTES = {
+    "f0a27e0f67c2e02bd8afd3ce7e4b17f9b634feee6a21cf7929e3fa6d8cc36c9f": "cheyney-leadership-ai.html",   // Cheyney Executive Leadership Group & President's Cabinet
+    "587997d3aef61742cbae3bf3ea73abe5b48ccaae1a7cf540af1ba7c6ad39ed6a": "ku-finance-ai-leadership.html" // KU Finance leadership
+  };
+  async function hashedRoute(raw){
+    const norm=raw.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!norm||!(window.crypto&&crypto.subtle)) return null;
+    const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(norm));
+    const hex=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    return HASHED_ROUTES[hex]?{dest:HASHED_ROUTES[hex],norm:norm}:null;
+  }
+
   function routeIn(e){
     e.preventDefault();
-    const code=(document.getElementById('code').value||'').trim().toUpperCase();
+    const raw=(document.getElementById('code').value||'').trim();
+    const code=raw.toUpperCase();
     const dest=ROUTES[code];
+    if(!dest){
+      hashedRoute(raw).then(function(r){
+        if(r){ try{sessionStorage.setItem('ibi_portal_code',r.norm);}catch(_){} window.location.href=r.dest; }
+        else{ document.getElementById('err').textContent='Unrecognized code — check your training handout, or use the button below.'; }
+      });
+      return false;
+    }
     if(dest){
       try{sessionStorage.setItem('cheyneyUnlocked', code.indexOf('WOLF')>-1||code.indexOf('WOLVES')>-1?'1':'0');}catch(_){}
       window.location.href=dest;
